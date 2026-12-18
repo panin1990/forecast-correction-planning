@@ -1,0 +1,20 @@
+{
+  "cond": 30364287.216639888,
+  "goal": "pinv",
+  "cache": {
+    "argmin_mismatch": 0,
+    "max_rel": 0.0
+  },
+  "four": {
+    "argmin_mismatch": 0,
+    "max_rel": 9.364057041238993e-05
+  },
+  "quadratic": {
+    "argmin_mismatch": 0,
+    "max_rel": 4.555992392974476e-12
+  },
+  "float32": {
+    "argmin_mismatch": 0,
+    "max_rel": 0.002856939473077118
+  }
+}
