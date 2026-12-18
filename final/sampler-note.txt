@@ -1,0 +1,1 @@
+Before any factorial policy evaluation the initial sampler halted: [114.176605,63.758057] has maximum grid geodesic 173.44086, below 175. Redraw start after 51200 unsuccessful target proposals. No policy or outcome selection. Original pre-fix hash in factor.sha256.
