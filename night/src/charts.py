@@ -7,7 +7,7 @@ def layout(title,sub,h=810):
 
 def compare():
  im,d=layout('Какая часть выигрыша зависит от критерия?','Изменение вероятности успеха, п.п. • 600 общих задач • интервалы только по задачам',915)
- X=lambda v:700+v*1510
+ X=lambda v:750+v*1430
  for a in range(-20,61,10):
     x=X(a/100);d.line((x,168,x,827),fill=dark if not a else '#D6DBE6',width=3);d.text((x,155),str(a),anchor='ms',font=font(27),fill=dark)
  for i,name in enumerate(['3073','3074','3072','lewm']):
