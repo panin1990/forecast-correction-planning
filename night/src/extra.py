@@ -1,5 +1,12 @@
 from trial import *
 
+def smooth(e):
+    collision=e._apply_collisions
+    def bounded(start,end):
+        q=collision(start,end)
+        return start.clone() if (q-start).abs().max().item()>5.0001 else q
+    e._apply_collisions=bounded
+
 def transform(x,t,action=False):
  y=x.copy()
  if t=='swap':return y[...,::-1].copy()
@@ -17,6 +24,7 @@ def replay(tag,bundle,n,score,names,k=64,kind='',block=25):
  folder=runs/tag;folder.mkdir(exist_ok=True);ref=runs/'3072';xy=transform(np.load(ref/'s0.npz')['xy'][:n],kind);m,mu,std=bundle
  es=[scene(130000+i) for i in range(n)]
  for e,(a,b) in zip(es,xy):
+    if kind=='smooth':smooth(e)
     if kind=='swap':e.wall_axis=0
     if kind=='flip':e.door_positions=224-e.door_positions
     e.agent_position=torch.tensor(a);e.target_position=torch.tensor(b)
@@ -95,5 +103,5 @@ def main_extra(args):
         xy=np.vstack([pairs(141000+j,100,25+25*j,50+25*j) for j in range(9)])
         simulate(runs/tag,bundle,xy,four(f),seed=144000,base=142000,cache=False)
     else:
-        assert tag in ['swap','flip','k32','k128','short'];replay(tag,bundle,120,four(f),list('ABCD'),k={'k32':32,'k128':128}.get(tag,64),kind=tag if tag in ('swap','flip') else '',block=15 if tag=='short' else 25)
+        assert tag in ['smooth','swap','flip','k32','k128','short'];replay(tag,bundle,120,four(f),list('ABCD'),k={'k32':32,'k128':128}.get(tag,64),kind=tag if tag in ('swap','flip','smooth') else '',block=15 if tag=='short' else 25)
 if __name__=='__main__':main_extra(sys.argv[1:])
