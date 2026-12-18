@@ -41,6 +41,8 @@ def err(name):
 
 @torch.inference_mode()
 def start():
+    if len(sys.argv)>1:
+        name=sys.argv[1];true_codes(name,np.load('night/models/raw/first.npz')['end']);return
     names=['3073','3074','3072','lewm']
     for file,fn,head in [('crossing',behavior,'model stage method n_opposite crossed hit hit_not_crossed'),('real_errors',err,'model metric prediction total common centered spread cos selected_geod')]:
         with open(runs/(file+'.csv'),'w') as o:
