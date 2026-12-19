@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the note."
+title: "When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models"
+authors:
+  - family-names: Panin
+    given-names: Alexander
+date-released: 2026-12-19
+url: "https://github.com/panin1990/forecast-correction-planning"
+type: report

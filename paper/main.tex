@@ -1,0 +1,372 @@
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,caption,enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,allcolors=blue!45!black]{hyperref}
+\hypersetup{pdftitle={When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models},pdfauthor={Alexander Panin}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,topsep=3pt,leftmargin=1.4em}
+\input{numbers}
+\newcommand{\pp}{\,pp}
+\makeatletter\newcommand{\tabin}[1]{\@@input tables/#1.tex }\makeatother
+\newcommand{\repo}{\url{https://github.com/panin1990/forecast-correction-planning}}
+
+\title{When Does Forecast Correction Help Planning?\\Evidence from Frozen JEPA World Models}
+\author{Alexander Panin\\{\small\repo}}
+\date{19 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent A latent world model plans by predicting where candidate action sequences lead and scoring each prediction by its distance to the goal. Without updating the model, one can fit an affine map that moves its predictions towards the embeddings of the frames that were actually reached. We ask when such a forecast correction improves planning. For released LeWorldModel checkpoints trained with SADL, we fitted the map on 512 predicted and observed endpoints and planned by choosing among 64 random action sequences per decision, in a two-room navigation task with far goals. On the same 600 tasks, the correction changed success on two checkpoints by \N{s.3073.B-A} and \N{s.3074.B-A} percentage points when the planner used Euclidean distance, and by \N{s.3073.D-C} and \N{s.3074.D-C} points when it used a distance that emphasises slowly varying latent directions. After an exploratory result on a third checkpoint, we had pre-specified a test of whether the correction helped more under slow-feature than under Euclidean scoring. With one fitted map per checkpoint, the slow-feature gain minus the Euclidean gain was \N{s.3073.I} and \N{s.3074.I} percentage points, computed before rounding. This difference persisted after a small shift of the door between the rooms; after a large shift, no variant solved more than \N{t.3074.L.A}\% of tasks without refitting. On a checkpoint from another release, evaluated with approximate action scaling, both gains were positive but their order was reversed. We propose no new method: an affine correction inside a quadratic cost is itself a quadratic cost. The contribution is a controlled measurement, with its negative results, per-episode data and code.
+\end{abstract}
+
+\section{Introduction}
+
+World models based on a joint-embedding predictive architecture (JEPA), such as LeWorldModel~\cite{maes2026leworldmodel}, encode an image into a latent vector. They predict the latent that a sequence of actions will produce and plan by choosing the sequence whose predicted latent is closest to the latent of a goal image~\cite{assran2023selfsupervised,zhou2024dinowm}. Two recent lines of work complicate the natural expectation that a more accurate predictor gives a better planner. First, prediction error is a poor proxy for planning success. Retraining that removes most of the one-step error can leave success unchanged~\cite{cheung2026onestep}, and the part of the error that dominates the mean squared error is often not the part that changes which action is chosen~\cite{min2026low,wang2026errors,zhang2026latent}. Second, the geometry of the goal cost can matter a great deal. Replacing the Euclidean distance by a cost built from slowly varying latent directions~\cite{ren2026planning,bui2026slow}, or by a learned projection~\cite{jang2026latent}, raises success on frozen models without touching the predictor.
+
+This note connects the two. Our starting point was a small negative result. On a frozen LeWorldModel checkpoint trained with SADL~\cite{sun2026sadl}, a regulariser against representation collapse, we fitted a ridge regression from the model's forecast of the latent 25 steps ahead to the encoder's embedding of the frame that was actually reached. The fit used 512 recorded pairs and no state labels. On 128 held-out pairs this \emph{forecast correction} lowered the latent mean squared error by \N{pilot.mse.drop}\%. Planning did not improve. In a pilot with Euclidean scoring and two decisions of 25 steps, the corrected planner solved \N{pilot.B.n} and the raw planner \N{pilot.A.n} of 512 tasks drawn from the environment's default distribution of starts and goals.
+
+We then moved to far goals and added a second planning cost, the slow-feature cost of Ren et al.~\cite{ren2026planning}. On 600 far tasks the correction changed success from \N{o.far.A}\% to \N{o.far.B}\% under the Euclidean cost and from \N{o.far.C}\% to \N{o.far.D}\% under the slow-feature cost. This suggested a narrow question: \emph{does the effect of a fixed, post-hoc forecast correction on planning depend on the geometry of the planning cost?}
+
+To answer it we cross two factors on frozen checkpoints: the forecast (raw or corrected) and the cost (Euclidean or slow-feature). All four variants are run on the same tasks, and at each decision they choose among the same random action sequences. The quantity of interest is the \emph{interaction}: the gain from the correction under the slow-feature cost minus its gain under the Euclidean cost. The far-goal experiment above was exploratory (Study~1). Study~2 tested this interaction on two further checkpoints. Study~3 tested transfer to other layouts and partial corrections, and repeated the original-layout comparison as a secondary analysis. Both plans were committed locally before outcomes were known.
+
+\paragraph{Findings.}
+\begin{enumerate}
+\item \textbf{The correction helps mainly under the slow-feature cost.} On two further checkpoints the interaction is \N{s.3073.I} and \N{s.3074.I} percentage points (pp), with 97.5\% intervals \N{s.3073.I.ci975} and \N{s.3074.I.ci975} (Table~\ref{tab:factorial}, Figure~\ref{fig:forest}). These numbers are for one fitted correction per checkpoint. With new tasks and new calibration data the interaction is again positive, but much smaller on one checkpoint (\N{t.3074.O.I_OO}\pp).
+\item \textbf{A partial explanation.} Measured in the Euclidean metric, the correction mainly reduces the forecast error that all candidate actions share. Measured in the slow-feature metric, it also reduces the error that differs between candidates (Table~\ref{tab:errors}). This fits the SADL checkpoints but not the checkpoint from the other release.
+\item \textbf{Transfer across layouts is limited.} With nothing refitted, the interaction survives an 11-pixel shift of the door. After a 126-pixel shift, with nothing refitted, no variant solves more than \N{t.3074.L.A}\% of tasks. Refitting only the correction on the new layout brings success to \N{t.3073.L.DLO}\% and \N{t.3074.L.DLO}\% (Figure~\ref{fig:transfer}).
+\item \textbf{Four directions are not shown to suffice.} Correcting only the four slowest latent directions beats no correction, correcting the other 188 directions, and the average of 20 random four-dimensional subspaces. It is not shown to match the full correction and is clearly worse on one checkpoint. Its first decision nevertheless has lower mean regret than that of the full correction (Figure~\ref{fig:partial}).
+\end{enumerate}
+
+\paragraph{What this note does not claim.} It introduces no algorithm. Section~\ref{sec:setup} shows that each of the four variants is a fixed quadratic cost on the raw forecast, so the study compares four known kinds of cost. The evidence comes from one environment, three checkpoints of one released configuration plus one approximately matched checkpoint from another release, and a deliberately simple planner; Section~\ref{sec:limits} lists what follows from that. The practical reading is modest: on this benchmark a forecast correction should be evaluated under the cost it will be planned with, because its effect on prediction error does not say which way that evaluation will go.
+
+\section{Setup}\label{sec:setup}
+
+\paragraph{Model and task.} We use the three LeWorldModel checkpoints for the TwoRoom task released with SADL~\cite{sun2026sadl}. They differ only in the training seed (3072, 3073, 3074), and we refer to them by seed. The encoder is a small vision transformer that maps a $224\times224$ frame to a 192-dimensional latent; the predictor takes the latents of up to three past steps and blocks of five actions. Encoder and predictor stay frozen throughout. What we fit is post-processing: the correction and the slow-feature basis described below. No hyperparameter was searched for the confirmatory tests.
+
+TwoRoom is a point agent in a square arena divided by a wall with one door (Figure~\ref{fig:transfer}a). An episode succeeds if the agent comes within 16 pixels of the goal at any step. The publisher reports 90--93\% success for these checkpoints on the standard evaluation, whose goals lie 25 steps ahead. We use harder tasks, following the far band of Ren et al.~\cite{ren2026planning}: the shortest path from start to goal is 175--250 pixels long and almost always passes through the door.
+
+\paragraph{Planner.} At each decision the planner draws 64 random action sequences of 25 steps, rolls the predictor forward for each, scores the terminal forecast against the latent of the goal image, and executes the best sequence in full. It then observes the new frame and repeats, for at most six decisions (150 steps). The 64 sequences depend only on the task and the decision index, so all variants choose from the same sequences at each decision; after the first decision they may be in different states. This planner evaluates far fewer forecasts than the usual cross-entropy search with 300 samples and 30 iterations. We chose it so that the variants differ only in how they score a shared candidate set.
+
+\paragraph{Forecast correction.} Let $\hat z\in\mathbb{R}^{192}$ be the terminal forecast for an action sequence and $y$ the encoder latent of the frame actually reached after executing it. From 512 calibration pairs $(\hat z_i,y_i)$, each a random 25-step sequence from a random start, we fit
+\begin{equation}
+R(\hat z)=W(\hat z-\bar z)+\bar y,\qquad W=\arg\min_{W}\ \sum_i\bigl\lVert W(\hat z_i-\bar z)-(y_i-\bar y)\bigr\rVert^2+0.01\,\lVert W\rVert_F^2,
+\label{eq:ridge}
+\end{equation}
+where $\bar z$ and $\bar y$ are the means of the forecasts and of the realised latents. This is ridge regression~\cite{hoerl1970ridge}, used as in the statistical post-processing of weather forecasts~\cite{glahn1972use}. It needs recorded interaction but no coordinates or rewards. The correction is applied to the terminal forecast only and is never fed back into the predictor.
+
+\paragraph{Two costs.} Both costs are quadratic, $c_M(z,g)=(z-g)^{\top}M(z-g)$ for a goal latent $g$ and a symmetric matrix $M$. The Euclidean cost uses the identity matrix. The slow-feature cost follows Ren et al.~\cite{ren2026planning} and their released code. From 20{,}000 latents on 1{,}000 random trajectories we estimate the covariance $C$ of the latents, regularised by adding $10^{-6}$ times its largest eigenvalue to the diagonal, and the uncentred second moment $C_\Delta$ of their changes over five steps. We solve $C_\Delta V=CV\Lambda$ with $V^{\top}CV$ equal to the identity, as in slow feature analysis~\cite{wiskott2002slow}. $V$ is square and invertible. Its columns are directions in latent space, and a small eigenvalue $\lambda_j$ means that a direction changes slowly relative to its spread. The cost is
+\begin{equation}
+M_\beta=V\,\mathrm{diag}(w)\,V^{\top},\qquad w_j=(\lambda_j/\lambda_1)^{-\beta},\qquad \beta=2,
+\label{eq:sfa}
+\end{equation}
+with $\lambda_1$ the smallest eigenvalue. All 192 directions are kept and the slowest weigh most. With $\beta=2$ the weights are very concentrated: in the Study~3 fits on the original layout, the four slowest directions carry \N{w.3073.O.top4}\% and \N{w.3074.O.top4}\% of the total weight on seeds 3073 and 3074. The value $\beta=2$ is the one Ren et al.\ use.
+
+\paragraph{The correction is a change of cost.} Writing $h=g-\bar y+W\bar z$, so that $R(\hat z)-g=W\hat z-h$, we get
+\begin{equation}
+c_M\bigl(R(\hat z),g\bigr)=\hat z^{\top}W^{\top}MW\,\hat z-2\,\hat z^{\top}W^{\top}Mh+h^{\top}Mh .
+\label{eq:equiv}
+\end{equation}
+The last term is the same for every candidate. So each of the four variants is a fixed quadratic function of the raw forecast, and none of them needs the phrase ``better prediction'' to be described. When $W$ is invertible the right-hand side equals $c_{W^{\top}MW}(\hat z,g')$ with $g'=\bar z+W^{-1}(g-\bar y)$: the raw forecast scored under the quadratic form $W^{\top}MW$ against a moved goal. This identity is algebraic rather than geometric. Our fitted $W$ has a condition number of order $10^7$, and $g'$ lies far outside the region occupied by the latents. Two related facts are known~\cite{niu2026test,zou2026goalpost,min2026low}. An offset acts as a goal shift. And a shift $b$ added to all candidates changes the cost difference between candidates $i$ and $j$ by exactly $2(\hat z_i-\hat z_j)^{\top}Mb$, which can reverse their order. What the algebra does not give is the sign of the interaction: whether $W$ helps more under $M_\beta$ than under the identity depends on the model, and is what we measure.
+
+\paragraph{Outcome and interaction.} Let $s$ denote the success rate of a variant. The interaction is
+\begin{equation}
+I=\bigl(s_{\text{corrected, slow}}-s_{\text{raw, slow}}\bigr)-\bigl(s_{\text{corrected, Euclid.}}-s_{\text{raw, Euclid.}}\bigr).
+\end{equation}
+It is a difference of differences on the probability scale, computed per task before rounding. We call the raw forecast with the Euclidean cost the baseline. The interaction is not the gain of the corrected slow-feature planner over the baseline, and it can be positive when that planner is worse than the baseline; we report the success rates themselves throughout.
+
+\paragraph{Three studies.} Table~\ref{tab:studies} lists them. Study~1 produced the hypothesis. Its plan was written before the run but was not under version control, and we treat it as exploratory. Study~2 drew 600 new far tasks, shared by all checkpoints, and new calibration data for each checkpoint. Its two primary tests were $I>0$ on seeds 3073 and 3074. Seed 3072 and the checkpoint of the original LeWorldModel release~\cite{maes2026leworldmodel}, which was not trained with SADL, were secondary. Study~3 reused seeds 3073 and 3074, which were therefore no longer unseen, on 600 new tasks for each of three layouts with new calibration data per layout. Its twelve primary tests concern transfer (Section~\ref{sec:transfer}) and partial corrections (Section~\ref{sec:partial}); its repeat of the factorial comparison on the original layout was secondary. The plans, with seeds, budgets and exclusion rules, are in the repository at commits \texttt{36eba9f} and \texttt{6468ea7}. These are local commits, not a public registration.
+
+\begin{table}[t]
+\centering\small
+\caption{The three studies. Every study uses 600 far tasks per layout and its own calibration data. ``Plan first'' means that the analysis plan was committed before the outcomes existed.}
+\label{tab:studies}
+\setlength{\tabcolsep}{4pt}\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Study & Checkpoints & Tasks & Status \\
+\midrule
+1 & seed 3072 & 600 far, 600 near; original layout & exploratory \\
+2 & seeds 3073, 3074 (primary); 3072, original release & 600 new far; original layout & plan first; 2 primary tests \\
+3 & seeds 3073, 3074 & 600 new far on each of 3 layouts & plan first; 12 primary tests \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Statistics.} The unit is the task. Every variant is run on every task, and we resample whole tasks with all their outcomes (paired percentile bootstrap; 5{,}000, 10{,}000 and 40{,}000 resamples in Studies 1--3). Primary tests are Bonferroni-adjusted for a 5\% family-wise error: each of the two tests of Study~2 uses a two-sided 97.5\% interval, and each of the twelve tests of Study~3 a one-sided bound at level $0.05/12$. All other intervals are unadjusted 95\% intervals and are descriptive. All intervals are over tasks and hold the checkpoints and the fitted components fixed: one map and one basis per main condition, and three calibration sets in Figure~\ref{fig:extras}(c). They do not describe variation over training runs or over calibration draws.
+
+\section{Results}
+
+\subsection{The correction helps mainly under the slow-feature cost}
+
+\begin{table}[t]
+\centering\small
+\caption{Success (\%) on far goals on the original layout, 600 paired tasks per row. ``Gain'' is the change in success from the correction under each cost, and $I$ is the slow-feature gain minus the Euclidean gain, both in percentage points. Rows marked $^{*}$ are the two primary tests and carry 97.5\% intervals (Bonferroni for two tests, targeting 95\% joint coverage); other intervals are descriptive 95\% intervals. $^\dagger$The checkpoint of the original LeWorldModel release, evaluated with approximate action scaling (Section~\ref{sec:limits}).}
+\label{tab:factorial}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllrrrrrrrl@{}}
+\toprule
+ & & & \multicolumn{3}{c}{Euclidean cost} & \multicolumn{3}{c}{Slow-feature cost} & & \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+Study & Seed & Role & raw & corr. & gain & raw & corr. & gain & $I$ & interval for $I$ \\
+\midrule
+\tabin{factorial}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/forest}
+\caption{(a) Change in success caused by the forecast correction under each cost. (b) The interaction: the slow-feature change minus the Euclidean change. Points are estimates on 600 paired tasks; bars are descriptive 95\% bootstrap intervals. ``Primary'' marks pre-specified tests; their adjusted intervals are in Table~\ref{tab:factorial} and Appendix~\ref{app:primary}.}
+\label{fig:forest}
+\end{figure}
+
+Table~\ref{tab:factorial} gives the four success rates in every setting on the original layout, and Figure~\ref{fig:forest} the gains and their difference. In Study~1 neither change helped by itself: the correction under the Euclidean cost changed success by \N{o.far.B-A}\pp{} and the slow-feature cost with the raw forecast by \N{o.far.C-A}\pp, while the two together added \N{o.far.D-A}\pp. On 600 near goals (25--75 pixels, two decisions) the interaction was \N{o.near.I}\pp{} \N{o.near.I.ci}, with no clear effect in either direction.
+
+Study~2 confirms the interaction on both primary checkpoints. The correction's gain is \N{s.3073.B-A} and \N{s.3074.B-A}\pp{} under the Euclidean cost and \N{s.3073.D-C} and \N{s.3074.D-C}\pp{} under the slow-feature cost. The mean of the two interactions, a planned descriptive summary, is \N{s.mean2.I}\pp{} \N{s.mean2.I.ci}. On seed 3073 the two observed Euclidean success rates (\N{s.3073.A}\%, \N{s.3073.B}\%) lie strictly between the two slow-feature rates (\N{s.3073.C}\%, \N{s.3073.D}\%), so the observed interaction stays positive under any strictly increasing rescaling of success. On seed 3074 the rates are not nested in this way; the baseline already solves \N{s.3074.A}\% of tasks, and the interaction stays positive on the log-odds scale (\N{s.3074.logodds}; post hoc).
+
+The size of the interaction is less stable than its sign. In Study~3 it is \N{t.3073.O.I_OO}\pp{} on seed 3073 and \N{t.3074.O.I_OO}\pp{} \N{t.3074.O.I_OO.ci} on seed 3074, where the Euclidean gain is larger than before (\N{t.3074.O.BO-A} against \N{s.3074.B-A}\pp). Study~3 changed the tasks, the way start--goal pairs are sampled, the path-length calculation (Appendix~\ref{app:protocol}) and the calibration data together, so we cannot isolate the reason for the drop.
+
+Two observations qualify the result. First, the slow-feature cost with the raw forecast is not reliably better than the Euclidean cost on the SADL checkpoints in our planner: the difference is \N{s.3072.C-A}, \N{s.3073.C-A} and \N{s.3074.C-A}\pp{} on the three seeds in Study~2. Ren et al.\ report a large gain from this cost with cross-entropy search on the original-release checkpoint. Second, on that checkpoint both gains are positive in our runs but the interaction is negative, \N{s.lewm.I}\pp{} \N{s.lewm.I.ci}: the correction helps more under the Euclidean cost. The positive interaction is therefore an observation about these SADL checkpoints with these fits, this task band, $\beta=2$ and this planner. It is not a property of forecast correction in general.
+
+\subsection{What the correction changes}\label{sec:mech}
+
+\begin{table}[t]
+\centering
+\caption{Mean squared forecast error on the 64 candidates of the first decision (600 tasks, Study~2). For each task, the residual of a candidate is its forecast minus the encoder latent of its true endpoint. ``Common'' is the squared norm of the mean residual over the 64 candidates; ``action-dependent'' is the mean squared norm of the residuals after subtracting that mean. Each cell gives raw\,$\to$\,corrected and the relative change, computed before rounding. Euclidean errors are divided by 192 and slow-feature errors are measured under $M_\beta$, so the two are not on a common scale. $^{\circ}$The 95\% interval of the change includes zero. ``Gain'' repeats the change in episode success from Table~\ref{tab:factorial} (pp). $^\dagger$Original-release checkpoint, approximate action scaling.}
+\label{tab:errors}
+\setlength{\tabcolsep}{3.5pt}\footnotesize
+\begin{tabular}{@{}lllrllr@{}}
+\toprule
+ & \multicolumn{3}{c}{Euclidean metric} & \multicolumn{3}{c}{Slow-feature metric} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Seed & common & action-dependent & gain & common & action-dependent & gain \\
+\midrule
+\tabin{errors}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Why might the same map help more under one cost than under the other? Table~\ref{tab:errors} splits the forecast error over the 64 candidates of a decision into a part shared by all candidates and a part that differs between them, as Min et al.~\cite{min2026low} do, and evaluates both in the two metrics. On the SADL checkpoints the correction removes about half or more of the shared error in either metric. In the Euclidean metric the mean action-dependent error barely changes. In the slow-feature metric it falls by 23--77\%.
+
+Both parts can change the chosen action, since a shift of all forecasts changes their distances to the goal (Section~\ref{sec:setup}). These averages therefore suggest a mechanism without identifying it. They also do not localise it. In Study~2, directions outside the four slowest accounted for \N{m.3072.restshare}\%, \N{m.3073.restshare}\% and \N{m.3074.restshare}\% of the reduction in action-dependent error under the slow-feature metric on seeds 3072, 3073 and 3074. Yet in Study~3, with new tasks and fits, correcting only those other 188 directions instead of none changed episode success by \N{t.3073.O.rest4-CO}\pp{} on seed 3073 and \N{t.3074.O.rest4-CO}\pp{} on seed 3074 (Section~\ref{sec:partial}). The same contrast between the two metrics appears on held-out calibration pairs: on seeds 3073 and 3074 the correction changes the Euclidean error by \N{e.3073.mse.rel}\% and \N{e.3074.mse.rel}\% and the slow-feature error by \N{e.3073.sfa.rel}\% and \N{e.3074.sfa.rel}\%.
+
+The ranking of candidates points the same way. For each task we computed the Spearman correlation, over the 64 first-decision candidates, between a candidate's cost and the true remaining path length from its endpoint, and averaged over tasks. Under the Euclidean cost the mean correlation is negative with or without the correction (\N{rho.3073.A} and \N{rho.3073.B} on seed 3073; \N{rho.3074.A} and \N{rho.3074.B} on seed 3074), although the correction does change the selected candidate in most tasks. Under the slow-feature cost the correction raises it from \N{rho.3073.C} to \N{rho.3073.D} and from \N{rho.3074.C} to \N{rho.3074.D}. One reason the Euclidean cost ranks poorly on far goals may be saturation. On the encoder of seed 3072, mean Euclidean latent distance between pairs of positions, averaged in 10-pixel bins of path length, reaches 90\% of its largest binned value at \N{sat.L2.p90} pixels, against \N{sat.SFA.p90} pixels for the slow-feature distance. Ren et al.~\cite{ren2026planning} describe the same saturation on the original checkpoint.
+
+An exploratory control on seed 3072 (128 tasks) separates the two parts of the correction under the slow-feature cost. Applying only the shift common to the candidates gives \N{abl.setmean_SFA.n} successes against \N{abl.identity_SFA.n} without correction. Applying only the action-dependent part of the linear map gives \N{abl.contrast_SFA.n}, and the full correction \N{abl.affine_SFA.n}. In test-time adaptation the common shift carries most of the gain~\cite{zou2026goalpost}; the two settings differ in the correction and in the cost, so the results do not conflict.
+
+This account does not cover the original-release checkpoint. There, with approximate action scaling, the correction raises the mean first-decision error in both metrics, roughly doubling its action-dependent part, yet episode success rises under both costs. A lower mean first-decision error in the metric of the cost is therefore not necessary for a gain in episode success.
+
+\subsection{Transfer across layouts}\label{sec:transfer}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/transfer}
+\caption{(a) The arena with the three door positions of Study~3 and one far task. (b, c) Success on the two new layouts, 600 tasks each; bars are 95\% intervals. Grey: the unmodified planner. Dark blue: correction and slow-feature basis fitted on the original layout and reused unchanged. The other bars refit one or both on the new layout.}
+\label{fig:transfer}
+\end{figure}
+
+Study~3 moves the door by 11 pixels and by 126 pixels (Figure~\ref{fig:transfer}a). The primary tests ask whether $I>0$ on each new layout for each checkpoint when the correction and the slow-feature basis fitted on the original layout are reused unchanged. Appendix~\ref{app:primary} has all numbers.
+
+For the small shift the interaction holds: \N{t.3073.U.I_OO} and \N{t.3074.U.I_OO}\pp, with adjusted lower bounds \N{t.3073.U.I_OO.lower} and \N{t.3074.U.I_OO.lower}. For the large shift it is \N{t.3073.L.I_OO}\pp{} on seed 3073 (lower bound \N{t.3073.L.I_OO.lower}; test not passed) and \N{t.3074.L.I_OO}\pp{} on seed 3074 (lower bound \N{t.3074.L.I_OO.lower}; passed). The second number shows why the interaction should not be read as usefulness. On seed 3074 after the 126-pixel shift, the four variants solve between \N{t.3074.L.CO}\% and \N{t.3074.L.A}\% of tasks, and the corrected slow-feature planner solves only \N{t.3074.L.DOO}\% against \N{t.3074.L.A}\% for the baseline. The interaction is positive because the correction changes Euclidean success by \N{t.3074.L.BO-A}\pp{} and slow-feature success by \N{t.3074.L.DOO-CO}\pp.
+
+Refitting helps after the large shift. With the correction fitted on 512 pairs from the new layout and the basis still from the original layout, the corrected slow-feature planner solves \N{t.3073.L.DLO}\% and \N{t.3074.L.DLO}\% of tasks, up from \N{t.3073.L.DOO}\% and \N{t.3074.L.DOO}\%. Refitting the basis as well changes this to \N{t.3073.L.DLL}\% and \N{t.3074.L.DLL}\%; the drop on seed 3074 is \N{p.3074.L.both-Ronly}\pp{} \N{p.3074.L.both-Ronly.ci} (post hoc). Refitting only the basis, with the correction from the original layout, gives \N{t.3073.L.DOL}\% and \N{t.3074.L.DOL}\%. The refitted correction also helps the Euclidean planner (\N{t.3073.L.BL}\% and \N{t.3074.L.BL}\%), so on this layout a local correction is useful under either cost. Diagnostics suggest that the encoder still represents position on the shifted layout: a linear probe for coordinates fitted on that layout has held-out $R^2$ of \N{enc.3073.L.R2_local} and \N{enc.3074.L.R2_local}, and the probe fitted on the original layout still reaches \N{enc.3073.L.R2_O} and \N{enc.3074.L.R2_O}. The slow-feature distance fitted on the original layout tracks path length less well on the new layout (Spearman correlation \N{enc.3073.L.rho_O} and \N{enc.3074.L.rho_O}, against \N{enc.3073.O.rho_O} and \N{enc.3074.O.rho_O} on the original layout).
+
+Each of these conditions has one fitted correction and one fitted basis, so a difference between sources may reflect the particular fit as much as the layout. Two observations show that this is a real concern. On seed 3073, a correction and basis fitted on the 11-pixel layout do \emph{better on the original layout} than the ones fitted there (\N{t.3073.O.DUU}\% against \N{t.3073.O.DOO}\%). And in an exploratory check on seed 3072, three independent 512-pair calibrations gave \N{r.size.0_512.D.n}, \N{r.size.1_512.D.n} and \N{r.size.2_512.D.n} successes on 80 tasks where the original calibration gave \N{r.base.80.D.n}.
+
+\subsection{Correcting only the slowest directions}\label{sec:partial}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/partial}
+\caption{Partial corrections under the full slow-feature cost (Study~3, original layout, 600 tasks). The correction is applied to none of the 192 slow-feature directions, to all but the four slowest, to the four slowest only, or to all. (a) Success over the whole episode. (b) Regret of the first decision, measured at the endpoint of the 25-step sequence: the remaining path length after executing the chosen candidate, minus that of the best of the 64 candidates, divided by the range over the 64 candidates. Bars are 95\% intervals.}
+\label{fig:partial}
+\end{figure}
+
+Four directions carry over 90\% of the slow-feature weight, so it is natural to ask whether correcting only those four is enough. We keep all 192 directions in the cost and apply the correction to selected coordinates of the forecast in the basis $V$ (Appendix~\ref{app:algebra}). We specified four contrasts per checkpoint, eight tests in all. Three ask whether correcting the four slowest directions beats no correction, beats correcting the other 188 directions, and beats the mean of 20 random four-dimensional subspaces. The fourth asks whether it loses less than 5\pp{} against the full correction. In this section ``full correction'' means correcting all 192 directions; the cost is the same in every variant.
+
+The first three tests pass on both checkpoints (Appendix~\ref{app:primary}). The fourth does not pass on either: the adjusted lower bounds are \N{t.3073.O.top4-DOO.lower} and \N{t.3074.O.top4-DOO.lower}\pp, and neither clears $-5$. On seed 3073 the estimated difference is \N{t.3073.O.top4-DOO}\pp{} with descriptive interval \N{t.3073.O.top4-DOO.ci}, which leaves the question open. On seed 3074 it is \N{t.3074.O.top4-DOO}\pp{} \N{t.3074.O.top4-DOO.ci}, a substantial observed loss. The test had little power. The two variants disagree on \N{t.3073.O.top4-DOO.disc}\% and \N{t.3074.O.top4-DOO.disc}\% of tasks, and with that much disagreement 600 tasks give about a \N{pow.3073}\% and \N{pow.3074}\% chance of passing even if the true difference were zero (normal approximation with the observed disagreement; computed post hoc).
+
+The comparison with random subspaces does not isolate ``slowness''. The 20 random subspaces carry on average \N{w.3073.O.rand}\% of the weight (\N{w.rand.expected}\% in expectation), against over 90\% for the four slowest directions, so the outcome may mostly restate the concentration of $w$.
+
+A more interesting observation is a mismatch between one decision and the whole episode (Figure~\ref{fig:partial}). We measure the quality of a first decision by its regret: the remaining path length after executing the chosen candidate, minus that of the best of the 64 candidates, divided by the range over the 64. In a post-hoc comparison, mean regret of the four-direction correction minus that of the full correction is \N{f.3073.regret_top4-D} \N{f.3073.regret_top4-D.ci} on seed 3073 and \N{f.3074.regret_top4-D} \N{f.3074.regret_top4-D.ci} on seed 3074. Its first choice is better in \N{f.3073.win} and \N{f.3074.win} of the 600 tasks, worse in \N{f.3073.loss} and \N{f.3074.loss}, and equally good in the rest. The mean remaining path length after the first decision is \N{f.3073.px_top4} against \N{f.3073.px_D} pixels on seed 3073 and \N{f.3074.px_top4} against \N{f.3074.px_D} on seed 3074. Over six decisions it succeeds less often. The episodes hint at where the loss occurs. The four-direction planner more often reaches a state from which at least one candidate would hit the goal (\N{cov.3073.O.top4} against \N{cov.3073.O.DOO} tasks on seed 3073; \N{cov.3074.O.top4} against \N{cov.3074.O.DOO} on seed 3074), but it succeeds in a smaller share of those tasks (\N{conv.3073.O.top4}\% against \N{conv.3073.O.DOO}\%; \N{conv.3074.O.top4}\% against \N{conv.3074.O.DOO}\%; post hoc, without intervals). One hypothesis is that it approaches well and finishes badly because the uncorrected fast directions matter near the goal. The two planners reach these states by different routes, so the comparison is not causal. What the data do show is that, on both checkpoints, the four-direction planner had lower mean first-decision regret and fewer episode successes.
+
+\paragraph{Exploratory checks.} Appendix~\ref{app:explore} reports checks that were not tests. On seed 3072 the interaction is not positive in the three bands below 100 pixels and is concentrated in tasks that need a detour through the door, and success of the corrected slow-feature planner is higher with 1{,}024 calibration pairs than with 512. Also on seed 3072, the interaction is positive with 32 or 128 candidates and with a small cross-entropy search. On all three seeds the effect of the correction depends on the weight exponent: with $\beta=0$ the full correction lowers success.
+
+\section{Related work}
+
+\begin{table}[t]
+\centering\small
+\caption{Closest work. ``Predictor'' and ``cost'' say what each paper changes; the last column says whether a post-hoc forecast correction is crossed with the cost geometry.}
+\label{tab:related}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Predictor & Planning cost & Crossed \\
+\midrule
+Ren et al.~\cite{ren2026planning} & unchanged; also retrained & slow-feature cost, learned head & no$^{a}$ \\
+Bui et al.~\cite{bui2026slow} & unchanged & hard slow subspace ($k=42$) & no \\
+Jang \& Ryoo~\cite{jang2026latent} & unchanged & linear projection & no \\
+Min et al.~\cite{min2026low} & oracle repairs & unchanged & no \\
+Cheung \& He~\cite{cheung2026onestep} & retrained & unchanged & no \\
+Zou et al.~\cite{zou2026goalpost}, Niu et al.~\cite{niu2026test} & adapted at test time & unchanged & no \\
+Refs.~\cite{hu2026representation,kang2026anisotropic,fang2026atlas} & \multicolumn{2}{l}{representation retrained; Euclidean cost kept} & no \\
+This note & fitted affine map, frozen model & Euclidean vs slow-feature & yes \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize $^{a}$Their Table~11 crosses the official and a retrained predictor with a learned cost head and the slow-feature cost. That comparison has no post-hoc correction and no Euclidean cost.}
+\end{table}
+
+\paragraph{Prediction error and planning.} Cheung and He~\cite{cheung2026onestep} retrain LeWorldModel for one-step fidelity and find planning almost unchanged under a fixed cost; on TwoRoom a 93\% reduction in prediction error changes success by $-0.67$\pp. Min et al.~\cite{min2026low} split endpoint error into a centre shared by the candidates and action-relative responses, and repair each with oracles that use the realised outcomes, under the native cost. Wang et al.~\cite{wang2026errors} show in a factored gridworld that error on decision-relevant state dimensions predicts planning quality far better than total prediction error, and Zhang and Li~\cite{zhang2026latent} audit whether latent world models select the right actions. This continues an older observation that a model trained for prediction is not thereby good for control~\cite{lambert2020objective,elmachtoub2017smart}. We add a fitted, deployable correction and a second cost.
+
+\paragraph{Cost geometry.} Ren et al.~\cite{ren2026planning} introduce the slow-feature cost we use and report 1.7\%\,$\to$\,77.8\% on far TwoRoom goals with the original checkpoint and cross-entropy search. Bui et al.~\cite{bui2026slow} score in a hard slow subspace for manipulation. Jang and Ryoo~\cite{jang2026latent} restrict the cost to a learned linear projection (TwoRoom 60.0\%\,$\to$\,96.7\% in their harder setting) and state that their method ``repairs only the cost''. Li et al.~\cite{li2026world} and H\"oftmann et al.~\cite{hoftmann2026beyond} learn goal costs on frozen latents. Hu et al.~\cite{hu2026representation}, Kang et al.~\cite{kang2026anisotropic} and Fang et al.~\cite{fang2026atlas} retrain the representation so that the Euclidean cost becomes informative. None of these comparisons applies a fitted post-hoc correction to the terminal forecast.
+
+\paragraph{Shifts and corrections.} Niu et al.~\cite{niu2026test} decompose what test-time training corrects into an offset and an action-dependent part and note that the offset shifts the planner's goal. Zou et al.~\cite{zou2026goalpost} show that the shift common to the candidates recovers most of the gain from test-time adaptation (94\% on their main task) under a Euclidean-type cost. Equation~\eqref{eq:equiv} and our shift-only and remainder-only controls are the same constructions for a fixed affine map. Our map is fitted once, and in our one exploratory split under the slow-feature cost the remainder carried most of the observed gain.
+
+To our knowledge no earlier work crosses a fitted post-hoc forecast correction with the cost geometry on shared candidates. The search behind this statement was targeted rather than exhaustive, and the field moves weekly. If such a study exists, ours should be read as a replication.
+
+\section{Limitations}\label{sec:limits}
+
+\begin{itemize}
+\item \textbf{One environment, one model family.} All positive interactions come from three seeds of one released configuration on TwoRoom. The only other checkpoint shows a negative interaction. We did not run PushT, Reacher or Cube, or other model families.
+\item \textbf{Seeds are not independent replications of a method.} Seeds 3073 and 3074 share data, architecture and training recipe with seed 3072. Study~3 reuses the checkpoints of Study~2.
+\item \textbf{A simple planner with fixed candidates.} At each decision we score 64 random sequences and execute the chosen one for all 25 steps. This isolates the scoring rule but is far from standard receding-horizon search. The exploratory run with a small search is not a test at standard budgets.
+\item \textbf{One fit per condition.} The main comparisons use one fitted correction and one fitted basis per checkpoint and layout, and the intervals do not include the variation between fits. The few repeated fits we have (Section~\ref{sec:transfer}, Appendix~\ref{app:explore}) show that the calibration draw can change success materially. A user refitting the correction should not expect the same numbers.
+\item \textbf{Studies 2 and 3 are not exact repeats.} Study~3 samples start--goal pairs differently and uses a corrected path-length routine (Appendix~\ref{app:protocol}).
+\item \textbf{Settings were fixed, not tuned.} The confirmatory studies use $\beta=2$ and all 192 directions, as in Ren et al. The exploratory sweep shows that with other $\beta$ the correction can fail to help.
+\item \textbf{The original-release checkpoint is an approximate comparison.} Its action scaler is not distributed with the weights; we standardised actions with the empirical standard deviation of our action generator. It also differs from the SADL checkpoints in release and training recipe. The reversed interaction there is a warning against generalising, not a controlled comparison.
+\item \textbf{Mechanism claims are observational.} The error split, rank correlations and coverage counts are averages over visited states, some computed after the outcomes were known. No intervention isolates the proposed account, and the original-release checkpoint contradicts its simplest form.
+\item \textbf{Known defects.} Studies 1 and 2 used a path-length routine that overestimates a few diagonal paths, so a few tasks fall just outside the 175--250 band (two of 600 in Study~1, one in Study~2). No task was removed; as a sensitivity check, dropping the Study~2 task changes $I$ by about 0.2\pp{} or less on each checkpoint.
+\end{itemize}
+
+\section{Reproducibility}
+
+The repository \repo{} contains the code, the analysis plans in its commit history, and the outcome of every variant on every task. \texttt{paper/code/build.py} rebuilds every table and figure, and the success rates, intervals and diagnostics quoted in the text, without model weights. It recomputes \N{checked} success rates and interactions from the per-episode files and stops if one disagrees with the stored summaries. Bootstrap intervals and the diagnostics of Sections~\ref{sec:mech}--\ref{sec:partial} are read from stored result files; producing those files from scratch needs the weights and the experiment code. A few counts in the appendices were typed by hand from the audit reports, and numbers quoted from other papers were typed by hand and checked against the sources. The checkpoints are public and are identified in the repository by SHA-256. All experiments ran on one laptop (Apple M1 Pro, 16\,GB) without paid compute.
+
+\section*{Use of AI}
+
+Almost all of the work was carried out by AI agents under the author's direction, and readers should weigh it accordingly. The author set the goals and constraints, chose which studies to run next, and decided what to release. He did not write the code or the first draft of this text. Agents, not the author, audited the experimental code and the numerical results through independent implementations. Several of the instructions he passed to the agents were drafted with outside help, at least one of them by a separate AI assistant.
+
+An agent running GPT-6.3-Astra planned and ran the experiments, wrote the code and the internal reports, and delegated literature search, statistics code and independent re-implementations to Claude Opus 5.5 sub-agents. That agent proposed the forecast correction in response to a request to test whether forecasts could be corrected without labels. The author's instructions specified the factorial comparison with the slow-feature cost and its hypothesis after Ren et al.~\cite{ren2026planning} appeared, and later the replication on further seeds, the transfer study and the four-direction question. The concentration of the slow-feature weights, which motivated the exponent sweep of Appendix~\ref{app:explore}, was pointed out in an independent audit that the author relayed to the agent. The agent wrote the analysis plans and committed them before running each confirmatory study.
+
+This note was drafted by Claude (model \texttt{claude-fable-5-2}) from the stored data. Before release it was reviewed by GPT-6.3-Astra and Claude Opus 5.5 agents acting as referees; their reports, and a list of what was changed and what was not, are in the repository under \texttt{paper/reviews}. Bibliographic records were checked against arXiv and Crossref by an agent, and the arXiv records again by script. The author takes responsibility for the content.
+
+{\small
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+}
+
+\appendix
+
+\section{Protocol details and deviations}\label{app:protocol}
+
+\paragraph{Tasks.} Agent and goal positions lie in $[21,203]^2$ pixels; the wall is at $x=112$ with the door centred at $y=49$ (original), 38 or 175. For far tasks in Studies 1 and 2 the start is drawn uniformly over free space and the goal uniformly among positions whose path length from the start is in $[175,250)$; a start with no admissible goal among 51{,}200 proposals is redrawn. In Study~3 start--goal pairs are drawn uniformly and rejected outside the band, so a start is weighted by the number of admissible goals it has. Study~3 also computes path length exactly, from a visibility graph over the corners of the door channel. In Study~3 the mean path lengths are \N{task.O.mean}, \N{task.U.mean} and \N{task.L.mean} pixels on the three layouts, and \N{task.O.detour}, \N{task.U.detour} and \N{task.L.detour} of 600 tasks have no straight path. No task was excluded after outcomes were computed.
+
+\paragraph{Candidates.} Each of the 64 sequences is a random base direction plus block-wise and step-wise Gaussian noise, clipped to $[-1,1]$. Each decision index has a random seed; its draws are split across tasks, and each task's sequences are reused across variants and checkpoints. Coordinates are used by the simulator and by diagnostics, never by a planner.
+
+\paragraph{Calibration data.} The 512 correction pairs, the 1{,}000 slow-feature trajectories and the test tasks come from disjoint random streams; exact seeds are in the plans. The held-out errors quoted in Section~\ref{sec:mech} are computed on a further 128 pairs per checkpoint in Study~2.
+
+\paragraph{Exploratory checks.} Most checks of Appendix~\ref{app:explore} were listed, as exploratory, in notes committed before they were run (\texttt{7819a79} for distance, candidates, search and calibration size; \texttt{d867749} for the exponent sweep). The second calibration draw was added after the Study~2 results were known. None of these checks was a test.
+
+\paragraph{Deviations.} (i) Before any Study~3 outcome, a preflight check found that scene resets could place the agent outside the physical bounds; the sampler was fixed and committed (\texttt{5093d88}) and the trial calibration discarded. (ii) Study~3 renders all frames of a layout with one renderer instead of one per task, after checking that the rendered frames do not depend on the renderer's seed; the same change was made in one exploratory script after its plan. (iii) A memory guard stopped several runs; they were resumed from the last saved stage with the same seeds and budgets. (iv) The first-decision comparisons of Section~\ref{sec:partial}, the log-odds interactions, the power figures and the contrasts marked ``post hoc'' were computed while writing this note.
+
+\section{Primary tests of Study 3 and full transfer results}\label{app:primary}
+
+\begin{table}[h]
+\centering\small
+\caption{The twelve primary tests of Study~3 (600 tasks each). Estimates and descriptive 95\% intervals in pp. ``Bound'' is the one-sided 99.58\% lower confidence limit ($\alpha=0.05/12$); a test passes if the bound exceeds the threshold. The adjacent 95\% interval is descriptive. In the last eight rows the contrast is between corrections of different sets of directions under the full slow-feature cost; ``random four'' is the mean over 20 random four-dimensional subspaces, averaged within each task.}
+\label{tab:primary}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllrlrll@{}}
+\toprule
+Layout & Seed & Contrast & Est. & 95\% interval & Bound & Threshold & Result \\
+\midrule
+\tabin{primary}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Success (\%) on the two new layouts. ``Fitted on original'': correction and basis fitted on the original layout and reused. ``Refit on new layout'': the Euclidean planner with a refitted correction, and the corrected slow-feature planner with only the map (the correction), only the basis, or both refitted. $I$ and its adjusted lower bound refer to the variants fitted on the original layout.}
+\label{tab:transfer}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrrrrrrl@{}}
+\toprule
+ & & \multicolumn{4}{c}{Fitted on original} & \multicolumn{4}{c}{Refit on new layout} & & & \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+ & & \multicolumn{2}{c}{Euclidean} & \multicolumn{2}{c}{Slow-feature} & Eucl. & \multicolumn{3}{c}{Slow-feature, corrected} & & & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-7}\cmidrule(lr){8-10}
+Seed & Door shift & raw & corr. & raw & corr. & corr. & map & basis & both & $I$ & bound & passed \\
+\midrule
+\tabin{transfer}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\caption{Reverse transfer: success (\%) of the corrected slow-feature planner on the \emph{original} layout when only the map (the correction), only the basis, or both were fitted on another layout. ``Home'' is the planner fitted on the original layout; differences are against it, with descriptive 95\% intervals.}
+\label{tab:reverse}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrlrrrl@{}}
+\toprule
+ & & \multicolumn{4}{c}{Fitted on the 11 px layout} & \multicolumn{4}{c}{Fitted on the 126 px layout} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+Seed & home & map & basis & both & both $-$ home (pp) & map & basis & both & both $-$ home (pp) \\
+\midrule
+\tabin{reverse}
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the original layout the four-direction correction reaches \N{t.3073.O.top4}\% and \N{t.3074.O.top4}\%, the other 188 directions \N{t.3073.O.rest4}\% and \N{t.3074.O.rest4}\%, and the 20 random subspaces \N{t.3073.O.rand.min}--\N{t.3073.O.rand.max}\% and \N{t.3074.O.rand.min}--\N{t.3074.O.rand.max}\%. Correcting the eight or sixteen slowest directions gives \N{t.3073.O.top8}\% and \N{t.3073.O.top16}\% on seed 3073 and \N{t.3074.O.top8}\% and \N{t.3074.O.top16}\% on seed 3074, against \N{t.3073.O.DOO}\% and \N{t.3074.O.DOO}\% for the full correction.
+
+\clearpage
+\section{Exploratory analyses}\label{app:explore}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig/extras}
+\caption{Exploratory checks on seed 3072. (a, b) Success and interaction in nine bands of path length, 100 tasks per band, 150 steps. (c) Success on 80 far tasks as a function of the number of calibration pairs, averaged over three independent calibration sets; dashed lines are the two variants without correction. Bars are 95\% intervals over tasks.}
+\label{fig:extras}
+\end{figure}
+
+\paragraph{Distance and detours (seed 3072).} Figure~\ref{fig:extras}(a, b). Pooled over the nine bands, the interaction is \N{r.pooled150.detour.I}\pp{} \N{r.pooled150.detour.I.ci} on the 496 tasks that need a detour through the door and \N{r.pooled150.direct.I}\pp{} \N{r.pooled150.direct.I.ci} on the 404 tasks with a straight path. Distance and the need for a detour are confounded: few tasks below 75 pixels need a detour (6 of 200) and almost all tasks above 175 pixels do (298 of 300). One of the 900 tasks is in the wrong band because of the path-length defect described in Section~\ref{sec:limits}.
+
+\paragraph{Calibration size (seed 3072).} Figure~\ref{fig:extras}(c). Averaged over three calibration sets, the corrected slow-feature planner reaches \N{r.size_avg.1024.D}\% with 1{,}024 pairs against \N{r.size_avg.512.D}\% with 512. The data do not identify a sufficient size.
+
+\paragraph{Search (seed 3072).} On 144 new tasks with 256 forecasts per decision, a fixed set of 256 candidates gives $I=\N{cem.fixed256.I}$\pp{} \N{cem.fixed256.I.ci}, and four rounds of cross-entropy search with 64 samples give \N{cem.cem4x64.I}\pp{} \N{cem.cem4x64.I.ci}. The gain of the corrected slow-feature planner over the baseline is similar in both (\N{cem.fixed256.D-A} and \N{cem.cem4x64.D-A}\pp): the larger interaction under search comes partly from the correction hurting the Euclidean planner. With 32 and 128 fixed candidates on 120 tasks $I$ is \N{r.k32.full.I} and \N{r.k128.full.I}\pp.
+
+\paragraph{A second calibration draw (seeds 3073, 3074).} On 120 further tasks (post hoc), replacing the correction by one fitted on 512 new pairs changes $I$ from \N{h5.3073.base.I} to \N{h5.3073.new.I}\pp{} on seed 3073 and from \N{h5.3074.base.I} to \N{h5.3074.new.I}\pp{} on seed 3074. On seed 3073 the gain under the Euclidean cost changes sign (\N{h5.3073.base.B-A} to \N{h5.3073.new.B-A}\pp).
+
+\paragraph{Weight exponent and truncation (all three seeds).} Table~\ref{tab:grid} varies $\beta$ on the first 128 tasks of Study~2. Note that $\beta=0$ is the whitened distance, not the Euclidean one. With $\beta=0$ the full correction lowers success on all three seeds. At $\beta=1$ it lowers success on seed 3072 and raises it on seeds 3073 and 3074; at every tested $\beta$ from 1.5 to 3 it raises success on all three. The table also contains a different operation from Section~\ref{sec:partial}: truncating the \emph{cost} to the four slowest directions. Under a cost truncated to $k$ directions, correcting those $k$ directions and correcting all directions are the same policy. At $\beta=2$ the truncated cost with correction gives \N{g.3072.2.0.both.4}, \N{g.3073.2.0.both.4} and \N{g.3074.2.0.both.4} successes against \N{g.3072.2.0.full.0}, \N{g.3073.2.0.full.0} and \N{g.3074.2.0.full.0} for the full cost with full correction, which are similar counts and not an equivalence test. Keeping all 192 directions in the cost and correcting only four gives \N{g.3072.2.0.partial.4}, \N{g.3073.2.0.partial.4} and \N{g.3074.2.0.partial.4}.
+
+\begin{table}[h]
+\centering\small
+\caption{Successes out of 128 tasks (exploratory; first 128 tasks of Study~2). ``L2'' is the Euclidean cost. Columns: no correction; full correction; correction of the slowest one or four directions under the full cost; cost truncated to the four slowest directions, without and with correction.}
+\label{tab:grid}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & \multicolumn{4}{c}{Full cost, correction of} & \multicolumn{2}{c}{Cost truncated to 4} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}
+Seed & $\beta$ & none & all & slowest 1 & slowest 4 & raw & corrected \\
+\midrule
+\tabin{grid}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Algebra of partial corrections}\label{app:algebra}
+
+Let $q=V^{\top}(\hat z-g)$ be the coordinates in which $M_\beta$ is diagonal, so that the cost is $\sum_j w_jq_j^2$. Let $\delta=R(\hat z)-\hat z$ be the correction and $S\in\mathbb{R}^{192\times k}$ a matrix with orthonormal columns. The partial correction replaces $q$ by $q+SS^{\top}V^{\top}\delta$: the selected $k$-dimensional subspace of these coordinates receives the correction and its complement keeps the raw forecast. For the slowest $k$ directions $S$ consists of the first $k$ columns of the identity; for random subspaces it comes from the QR factorisation of a Gaussian matrix. In the original coordinates this replaces $\hat z$ by $\hat z+L\delta$ with $L=V^{-\top}SS^{\top}V^{\top}$. $L$ is a projection; it is orthogonal in the whitened inner product $a^{\top}C^{-1}b$ and in general oblique in the Euclidean one, because $V$ is not orthogonal. Corrections on a subspace and on its complement add up to the full correction as vectors; their effects on success need not add.
+
+Ridge regression is linear in its targets. With the same inputs, centring and penalty, a ridge map fitted directly onto the four slowest coordinates therefore equals the full map followed by projection onto them. In our check the direct fit and the projected stored single-precision map differed by less than $2.5\times10^{-5}$ on the selected outputs, and no first-decision choice changed.
+
+\end{document}
