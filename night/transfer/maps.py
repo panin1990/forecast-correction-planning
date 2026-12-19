@@ -5,7 +5,7 @@ import geo_check as geo
 from trial import scene
 root=Path('night/transfer');cache=root/'cache';door=dict(O=49,U=38,L=175)
 def seed(h):return 510000+10000*'OUL'.index(h)
-def free(h,x):return geo.free(x-[0,door[h]-49])
+def free(h,x):return geo.free(x-[0,door[h]-49]) & ((x>=21)&(x<=203)).all(-1)
 def world(h,i):
  e=scene(i);e.door_positions[0]=door[h];r=np.random.default_rng(seed(h)+6000+i-seed(h) if i>=seed(h) else i+6000)
  for key in ('agent_position','target_position'):

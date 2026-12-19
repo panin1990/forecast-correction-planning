@@ -31,3 +31,8 @@ def test_parity():
     x=tasks(h)[:64];a=tr.c.actions(seed(h)+100,600*64).reshape(600,64,25,2)[:64,:1];e=world(h,seed(h)+1000);end,ds=dynamics(h,x[:,0],x[:,1],a)
     for i,(p,g) in enumerate(x):
         e.agent_position=torch.tensor(p);e.target_position=torch.tensor(g);assert np.array_equal(e.render(),render(e,p));path,d=tr.execute(e,a[i,0]);assert np.array_equal(path[-1],end[i,0]) and np.isclose(ds[i,0],d.min())
+
+def test_calibration_border():
+ for h in door:
+    for i in range(32):
+        e=world(h,seed(h)+2000+i);xy=e._get_obs().numpy()[:4].reshape(2,2);assert (xy>=21).all() and (xy<=203).all() and free(h,xy).all()
