@@ -6,7 +6,7 @@ from opportunities import fast
 from trial import *
 @torch.inference_mode()
 def live(name):
-    n=128;folder=runs/name;f=fitdata(name);m,mu,std=load(name);es=[scene(130000+i) for i in range(n)]
+    n=128;folder=runs/name;f=fitdata(name);m,mu,std=load(name);e=scene(130000)
     z=np.load(folder/'s0.npz');xy=z['xy'][:n];g=z['g'][:n].astype(float);keys=list(scores(z['p'][:1].astype(float),g[:1],f));names=['/'.join(map(str,k)) for k in keys]
     pos=np.repeat(xy[:,0,None],len(keys),axis=1);hit=np.zeros(pos.shape[:2],bool)
     for t in range(6):
@@ -21,7 +21,7 @@ def live(name):
             jobs=items[off:off+16];ii=[key[0] for key,_ in jobs];frames=[];miss=[];p=np.empty((len(jobs),64,192))
             for j,(key,hs) in enumerate(jobs):
                 if key in reuse:p[j]=prev[reuse[key]];continue
-                i=ii[j];e=es[i];e.agent_position=torch.tensor(pos[i,hs[0]]);e.target_position=torch.tensor(xy[i,1]);frames.append(e.render());miss.append(j)
+                i=ii[j];e.agent_position=torch.tensor(pos[i,hs[0]]);e.target_position=torch.tensor(xy[i,1]);frames.append(e.render());miss.append(j)
             if miss:p[miss]=predictions(m,mu,std,frames,a[np.array(ii)[miss]]).numpy()
             sc=np.stack(list(scores(p,g[ii],f).values()),1);assert np.isfinite(sc).all();ch=sc.argmin(2)
             d,end=fast(np.array([pos[i,hs[0]] for (i,_),hs in jobs]),xy[ii,1],a[ii])
