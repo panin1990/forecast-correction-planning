@@ -17,7 +17,7 @@
 !/final/*.png
 /final/check.png
 !/final/Prediction-vs-Planning.pdf
-!/final/paired2.log
+*.log
 !/final/upstream_sfa/
 !/final/upstream_sfa/**
 !/final/geometry/

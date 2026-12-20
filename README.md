@@ -1,22 +1,35 @@
-# When Does Forecast Correction Help Planning?
+# When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models
 
-Code, data and text for the technical note
-**"When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models"** (Alexander Panin, December 2026).
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25445356.svg)](https://doi.org/10.5281/zenodo.25445356)
 
-- Note (PDF): [paper/main.pdf](paper/main.pdf)
-- LaTeX and BibTeX sources: [paper/main.tex](paper/main.tex), [paper/refs.bib](paper/refs.bib)
-- Referee reports and the response to them: [paper/reviews/](paper/reviews/)
-- Plain-language explanation in Russian: [paper/explain-ru.md](paper/explain-ru.md)
+**Alexander Panin** · [ORCID 0009-0003-3750-5870](https://orcid.org/0009-0003-3750-5870) · Technical research note · Not externally peer reviewed
 
-## What the note shows
+[English PDF](https://github.com/panin1990/forecast-correction-planning/releases/download/v1.0.0/Forecast-correction-note.pdf) · [Объяснение на русском (PDF)](https://github.com/panin1990/forecast-correction-planning/releases/download/v1.0.0/Forecast-correction-explained-ru.pdf) · [Русский текст](paper/explain-ru.md)
 
-A frozen latent world model plans by scoring predicted outcomes against a goal. We fit a small affine map that moves the model's
-forecasts towards the embeddings of the frames that were actually reached, and ask whether this helps planning. On three released
-SADL LeWorldModel checkpoints in the TwoRoom task with far goals, it depends on the planning cost: the correction helps a little or
-not at all under the Euclidean cost and a lot under a slow-feature cost. The difference was confirmed on two checkpoints under an
-analysis plan committed before the data. It has clear limits, which the note reports: a checkpoint from another release shows the
-opposite ordering, transfer to a layout with the door far away fails without refitting, and correcting four directions does not
-replace the full correction. No new method is proposed.
+**Does a more accurate forecast help a planner reach its goal?** We held each world model fixed and tested the same affine forecast correction under two ways of scoring distance to the goal. On the original TwoRoom layout, the gain in success was larger under slow-feature scoring on all three tested SADL LeWorldModel checkpoints.
+
+### Primary results · Study 2
+
+Change in success after correction, in percentage points (pp), on the same 600 far-goal tasks:
+
+| SADL checkpoint | Euclidean gain | Slow-feature gain | Difference in gains | 97.5% CI for difference |
+|---|---:|---:|---:|---:|
+| 3073 | +3.3 | +24.7 | **+21.3** | +15.0 to +27.7 |
+| 3074 | +12.5 | +37.3 | **+24.8** | +17.0 to +32.8 |
+
+Differences are computed before rounding. Paired bootstrap intervals resample tasks, holding each fitted map and checkpoint fixed. The two intervals use a Bonferroni adjustment for 95% joint coverage.
+
+![Effects of correction under both costs and their difference across studies, layouts and checkpoints](paper/fig/forest.png)
+
+Euclidean gains varied across checkpoints and studies. On checkpoint 3074 the gain was +12.5 pp in Study 2 and +19.7 pp in Study 3 on the original layout. The ordering reversed on a checkpoint from another release tested with approximate action scaling. After a large door shift, success remained low without refitting. The study did not establish that correcting only four directions could replace the full correction.
+
+[LaTeX](paper/main.tex) · [Bibliography](paper/refs.bib) · [AI review reports and response](paper/reviews/)
+
+### One recorded task, four planners
+
+![Four recorded paths: only the corrected variants reach the green goal region on this task](paper/fig/trajectories.gif)
+
+Study 1, checkpoint 3072, [far-goal task index 17](final/geometry/far.npz) (zero-based). The animation advances two recorded steps per frame and stops each trace at first success or the time limit. The shaded barrier marks the excluded region for the agent’s centre. This example was selected to show both corrected planners reaching the goal; it is not an estimate of average performance.
 
 ## Rebuild the numbers, tables and figures (no weights, no GPU)
 
@@ -57,15 +70,15 @@ PyTorch 2.7.1 (MPS); exact package versions are in `baseline/requirements.txt`.
 
 ## About the working files
 
-The experiments were run as a private study and the working documents under `final/` and `night/` (plans, logs, internal reports,
+The experiments were run as a private study and the working documents under `final/` and `night/` (plans and internal reports,
 several of them in Russian and marked "private" or "not a publication") are kept unchanged so that the commit history shows what was
 planned before which results. The note in `paper/` is the only text written for readers.
 
 ## How this work was made
 
-Most of the work was done by AI agents under the author's direction; see the "Use of AI" section of the note.
+Most of the work was done by AI agents under the author's direction; see the "Use of AI and author contributions" section of the note.
 
 ## Licence
 
-Code: MIT ([LICENSE](LICENSE)). Text and figures of the note: CC BY 4.0. Third-party code included in this repository is listed in
+Code: MIT ([LICENSE](LICENSE)). Original text and figures of the note and Russian explanation: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Third-party code included in this repository is listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

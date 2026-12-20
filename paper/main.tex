@@ -14,8 +14,8 @@
 \newcommand{\repo}{\url{https://github.com/panin1990/forecast-correction-planning}}
 
 \title{When Does Forecast Correction Help Planning?\\Evidence from Frozen JEPA World Models}
-\author{Alexander Panin\\{\small\repo}}
-\date{19 December 2026}
+\author{\href{https://orcid.org/0009-0003-3750-5870}{Alexander Panin}\\{\small\repo}}
+\date{20 December 2026, v1.0.0\\{\small\url{https://doi.org/10.5281/zenodo.25445356}}}
 
 \begin{document}
 \maketitle
@@ -249,13 +249,15 @@ To our knowledge no earlier work crosses a fitted post-hoc forecast correction w
 
 The repository \repo{} contains the code, the analysis plans in its commit history, and the outcome of every variant on every task. \texttt{paper/code/build.py} rebuilds every table and figure, and the success rates, intervals and diagnostics quoted in the text, without model weights. It recomputes \N{checked} success rates and interactions from the per-episode files and stops if one disagrees with the stored summaries. Bootstrap intervals and the diagnostics of Sections~\ref{sec:mech}--\ref{sec:partial} are read from stored result files; producing those files from scratch needs the weights and the experiment code. A few counts in the appendices were typed by hand from the audit reports, and numbers quoted from other papers were typed by hand and checked against the sources. The checkpoints are public and are identified in the repository by SHA-256. All experiments ran on one laptop (Apple M1 Pro, 16\,GB) without paid compute.
 
-\section*{Use of AI}
+\section*{Use of AI and author contributions}
 
-Almost all of the work was carried out by AI agents under the author's direction, and readers should weigh it accordingly. The author set the goals and constraints, chose which studies to run next, and decided what to release. He did not write the code or the first draft of this text. Agents, not the author, audited the experimental code and the numerical results through independent implementations. Several of the instructions he passed to the agents were drafted with outside help, at least one of them by a separate AI assistant.
+Alexander Panin defined the research objectives and constraints, selected experimental directions, and decided the scope and release of this AI-assisted study. AI assistants contributed substantially to hypothesis development, experimental design, implementation, statistical analysis, literature review, manuscript preparation and verification. The author did not write the experimental code or the initial manuscript. He received help drafting several research instructions, including from a separate AI assistant.
 
-An agent running GPT-6.3-Astra planned and ran the experiments, wrote the code and the internal reports, and delegated literature search, statistics code and independent re-implementations to Claude Opus 5.5 sub-agents. That agent proposed the forecast correction in response to a request to test whether forecasts could be corrected without labels. The author's instructions specified the factorial comparison with the slow-feature cost and its hypothesis after Ren et al.~\cite{ren2026planning} appeared, and later the replication on further seeds, the transfer study and the four-direction question. The concentration of the slow-feature weights, which motivated the exponent sweep of Appendix~\ref{app:explore}, was pointed out in an independent audit that the author relayed to the agent. The agent wrote the analysis plans and committed them before running each confirmatory study.
+GPT-6.3-Astra proposed the affine correction in response to a request to test label-free forecast correction. Following Ren et al.~\cite{ren2026planning}, the instructions supplied by the author specified the factorial comparison and its hypothesis, followed by replication, transfer and the four-direction test. An independent audit relayed by the author identified the concentration of slow-feature weights that motivated the exponent sweep in Appendix~\ref{app:explore}.
 
-This note was drafted by Claude (model \texttt{claude-fable-5-2}) from the stored data. Before release it was reviewed by GPT-6.3-Astra and Claude Opus 5.5 agents acting as referees; their reports, and a list of what was changed and what was not, are in the repository under \texttt{paper/reviews}. Bibliographic records were checked against arXiv and Crossref by an agent, and the arXiv records again by script. The author takes responsibility for the content.
+GPT-6.3-Astra coordinated and ran the experiments, wrote code and internal reports, and committed analysis plans before each confirmatory study. Claude Opus 5.5 agents contributed literature searches, statistical code, independent implementations and methodological checks. Agents audited the code and numerical results. Claude Fable 5.2 prepared the initial manuscript from the experimental records.
+
+The repository contains the protocols, per-episode outcomes, analysis scripts, and review reports by GPT-6.3-Astra and Claude Opus 5.5, with responses. These AI-assisted reviews do not constitute external academic peer review. The author takes responsibility for the published content and its interpretation.
 
 {\small
 \bibliographystyle{unsrtnat}

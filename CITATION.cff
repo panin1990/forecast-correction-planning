@@ -4,6 +4,21 @@ title: "When Does Forecast Correction Help Planning? Evidence from Frozen JEPA W
 authors:
   - family-names: Panin
     given-names: Alexander
-date-released: 2026-12-19
+    orcid: "https://orcid.org/0009-0003-3750-5870"
+date-released: "2026-12-20"
 url: "https://github.com/panin1990/forecast-correction-planning"
-type: report
+type: software
+version: "1.0.0"
+preferred-citation:
+  type: report
+  title: "When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models"
+  authors:
+    - family-names: Panin
+      given-names: Alexander
+      orcid: "https://orcid.org/0009-0003-3750-5870"
+  year: 2026
+  doi: "10.5281/zenodo.25445356"
+  url: "https://doi.org/10.5281/zenodo.25445356"
+  version: "1.0.0"
+  publisher:
+    name: Zenodo
