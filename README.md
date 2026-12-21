@@ -1,16 +1,26 @@
-# When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models
-
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25445356.svg)](https://doi.org/10.5281/zenodo.25445356)
+# Improving Planning Without Retraining World Models: Combining Forecast Correction and Slow-Feature Distances
 
 **Alexander Panin** · [ORCID 0009-0003-3750-5870](https://orcid.org/0009-0003-3750-5870) · Technical research note · Not externally peer reviewed
 
-[English PDF](https://github.com/panin1990/forecast-correction-planning/releases/download/v1.0.0/Forecast-correction-note.pdf) · [Объяснение на русском (PDF)](https://github.com/panin1990/forecast-correction-planning/releases/download/v1.0.0/Forecast-correction-explained-ru.pdf) · [Русский текст](paper/explain-ru.md)
+[Report v1.1.0](paper/main.pdf) · [Объяснение на русском](paper/explain-ru.md) · [Zenodo DOI: 10.5281/zenodo.25505781](https://doi.org/10.5281/zenodo.25505781)
 
-**Does a more accurate forecast help a planner reach its goal?** We held each world model fixed and tested the same affine forecast correction under two ways of scoring distance to the goal. On the original TwoRoom layout, the gain in success was larger under slow-feature scoring on all three tested SADL LeWorldModel checkpoints.
+**On one checkpoint, either change alone made navigation worse. Together they raised success from 18.0% to 32.8%.** We kept the world model frozen and changed how the planner ranks candidate actions. We fitted a forecast correction on 512 predicted and observed outcomes and estimated a distance to the goal that gives more weight to slowly changing features.
 
-### Primary results · Study 2
+### Study 2 · How often did the agent reach the goal?
 
-Change in success after correction, in percentage points (pp), on the same 600 far-goal tasks:
+All four planners faced the same 600 far-goal tasks on the original TwoRoom map. The baseline uses raw forecasts and Euclidean distance.
+
+| SADL LeWorldModel seed | Baseline | Correction only | Distance change only | Both | Both / baseline |
+|---|---:|---:|---:|---:|---:|
+| 3072 | 18.0% | 12.8% | 12.3% | **32.8%** | 1.82× |
+| 3073 | 16.0% | 19.3% | 14.3% | **39.0%** | 2.44× |
+| 3074 | 43.7% | 56.2% | 52.3% | **89.7%** | 2.05× |
+
+Ratios use unrounded success counts. These are three training seeds of one model configuration, not three model families. Seed 3072 was used to develop the hypothesis and is a secondary comparison here.
+
+### Did changing the distance make correction more useful?
+
+The two pre-specified tests compared the gain from correction under each distance, in percentage points (pp). They tested the difference in gains, not the ratios above.
 
 | SADL checkpoint | Euclidean gain | Slow-feature gain | Difference in gains | 97.5% CI for difference |
 |---|---:|---:|---:|---:|
@@ -25,6 +35,21 @@ Euclidean gains varied across checkpoints and studies. On checkpoint 3074 the ga
 
 [LaTeX](paper/main.tex) · [Bibliography](paper/refs.bib) · [AI review reports and response](paper/reviews/)
 
+### New in v1.1.0 · Which part of the correction mattered?
+
+On **600 additional tasks** on the original map, we split the affine update into a shift shared by all 64 forecasts at a decision and a change to their deviations from the candidate mean. Each column below is a separate closed-loop run. Entries are **success counts out of 600**; all but the first numeric column use slow-feature scoring.
+
+| Checkpoint | Raw Euclidean baseline | No correction | Shift only | Deviations only | Full correction |
+|---|---:|---:|---:|---:|---:|
+| SADL 3072 | 75 | 47 | 39 | 181 | 216 |
+| SADL 3073 | 79 | 78 | 52 | 197 | 256 |
+| SADL 3074 | 235 | 317 | 275 | 465 | 516 |
+| Other release (approximate action scaling) | 72 | 376 | 369 | 366 | 433 |
+
+On SADL the shift alone did not help, yet adding it **after** correcting deviations improved success by 5.8–9.8 pp. On the other release neither part alone beat the uncorrected slow-feature planner. The difference in correction gains between distances was again negative there (−12.5 pp). These exploratory results do not identify which latent directions matter or establish transfer to other environments.
+
+[Experiments, protocols and verification](mechanism/README.md) · [Per-task component comparisons](mechanism/factor/) · [Paired estimates](mechanism/factor_estimates.csv)
+
 ### One recorded task, four planners
 
 ![Four recorded paths: only the corrected variants reach the green goal region on this task](paper/fig/trajectories.gif)
@@ -36,6 +61,7 @@ Study 1, checkpoint 3072, [far-goal task index 17](final/geometry/far.npz) (zero
 ```bash
 python -m venv paper/.venv && paper/.venv/bin/pip install numpy==2.2.6 matplotlib
 PY=paper/.venv/bin/python bash paper/build.sh        # needs tectonic for the PDF step
+paper/.venv/bin/python mechanism/verify.py           # v1.1.0 interventions; NumPy only
 ```
 
 `paper/code/build.py` reads the per-episode outcome files, recomputes the point estimates, compares them with the stored summaries
@@ -72,7 +98,13 @@ PyTorch 2.7.1 (MPS); exact package versions are in `baseline/requirements.txt`.
 
 The experiments were run as a private study and the working documents under `final/` and `night/` (plans and internal reports,
 several of them in Russian and marked "private" or "not a publication") are kept unchanged so that the commit history shows what was
-planned before which results. The note in `paper/` is the only text written for readers.
+planned before which results. The v1.1.0 mechanism protocols were recorded locally in stages and are **not** public preregistrations.
+
+## Citation
+
+Panin, Alexander (2026). *Improving Planning Without Retraining World Models: Combining Forecast Correction and Slow-Feature Distances*. Version 1.1.0. Zenodo. [DOI](https://doi.org/10.5281/zenodo.25505781) · [Citation metadata](CITATION.cff).
+
+The [original release](https://doi.org/10.5281/zenodo.25445356) was titled *When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models* (v1.0.0).
 
 ## How this work was made
 

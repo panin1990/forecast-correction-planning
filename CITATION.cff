@@ -1,24 +1,24 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite the note."
-title: "When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models"
+title: "Improving Planning Without Retraining World Models: Combining Forecast Correction and Slow-Feature Distances"
 authors:
   - family-names: Panin
     given-names: Alexander
     orcid: "https://orcid.org/0009-0003-3750-5870"
-date-released: "2026-12-20"
+date-released: "2026-12-22"
 url: "https://github.com/panin1990/forecast-correction-planning"
 type: software
-version: "1.0.0"
+version: "1.1.0"
 preferred-citation:
   type: report
-  title: "When Does Forecast Correction Help Planning? Evidence from Frozen JEPA World Models"
+  title: "Improving Planning Without Retraining World Models: Combining Forecast Correction and Slow-Feature Distances"
   authors:
     - family-names: Panin
       given-names: Alexander
       orcid: "https://orcid.org/0009-0003-3750-5870"
   year: 2026
-  doi: "10.5281/zenodo.25445356"
-  url: "https://doi.org/10.5281/zenodo.25445356"
-  version: "1.0.0"
+  doi: "10.5281/zenodo.25505781"
+  url: "https://doi.org/10.5281/zenodo.25505781"
+  version: "1.1.0"
   publisher:
     name: Zenodo
